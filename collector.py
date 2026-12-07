@@ -38,7 +38,7 @@ def collect_once(con):
                         (t, day, station, line_id, r["updn"], r["train_no"], r["dest"], r["kind"],
                          r["seconds"], r["arvl_cd"], r["msg"], int(config.DEMO_SUBWAY)))
             n += 1
-    con.commit()
+        con.commit()  # 역마다 바로 저장해야 다음 역 조회(호출 카운터 기록)와 DB 잠금이 겹치지 않음
     return n
 
 
