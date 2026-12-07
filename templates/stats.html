@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h2>도착 예측, 얼마나 믿을 수 있을까?</h2>
+  <p class="muted small">수집기가 1분마다 기록한 '예측 도착 시각'과 '실제 도착 시각'의 차이입니다.
+    <b>+</b>면 예측보다 늦게, <b>−</b>면 일찍 왔다는 뜻이에요.</p>
+  <p id="meta" class="muted small"></p>
+  <div id="demo-note"></div>
+  <div id="lines" class="chips"></div>
+</section>
+
+<div id="empty" class="card" hidden>
+  아직 분석할 데이터가 없어요. 서버에서 <code>python collector.py</code>를 실행해 데이터를 모아 주세요.
+  (화면 확인용 가상 데이터: <code>python collector.py --demo-history 3</code>)
+</div>
+
+<div id="body" hidden>
+  <section class="tiles" id="tiles"></section>
+  <section class="card">
+    <h2 id="t1">예측 시점별 평균 오차 (분)</h2>
+    <div class="chart"><canvas id="c1" aria-label="예측 시점별 평균 오차"></canvas></div>
+  </section>
+  <section class="card">
+    <h2 id="t2">시간대별 평균 오차 (분)</h2>
+    <div class="chart"><canvas id="c2" aria-label="시간대별 평균 오차"></canvas></div>
+  </section>
+  <section class="card">
+    <h2>표로 보기</h2>
+    <table id="table"></table>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+const C = dark ? {s: '#338ced', text: '#efefef', muted: '#9c9c9c', grid: '#2e2e2e'}
+               : {s: '#257de0', text: '#191919', muted: '#666666', grid: '#ececec'};
+let data, key, charts = [];
+const fmt = v => v === null ? '–' : (v > 0 ? '+' : '') + v.toFixed(1) + '분';
+
+function barChart(id, labels, values, ns, xTitle) {
+  return new Chart(document.getElementById(id), {
+    type: 'bar',
+    data: {labels, datasets: [{data: values, backgroundColor: C.s, borderRadius: 4,
+      maxBarThickness: 28, borderSkipped: false}]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {legend: {display: false},
+        tooltip: {callbacks: {label: c => `평균 ${fmt(c.raw)} · 표본 ${ns[c.dataIndex]}개`}}},
+      scales: {
+        x: {grid: {display: false}, ticks: {color: C.muted}, title: {display: !!xTitle, text: xTitle, color: C.muted}},
+        y: {grid: {color: C.grid}, border: {display: false}, ticks: {color: C.muted, callback: v => v + '분'}},
+      },
+    },
+  });
+}
+
+function render() {
+  const L = data.lines[key];
+  document.querySelectorAll('#lines .chip').forEach(b => b.classList.toggle('on', b.dataset.k === key));
+  document.getElementById('tiles').innerHTML = `
+    <div class="tile"><span class="muted small">평균 오차</span><b>${fmt(L.mean)}</b></div>
+    <div class="tile"><span class="muted small">±1분 이내 적중</span><b>${L.within1 ?? '–'}%</b></div>
+    <div class="tile"><span class="muted small">오차 표준편차</span><b>${L.sd?.toFixed(1) ?? '–'}분</b></div>
+    <div class="tile"><span class="muted small">비교한 예측 수</span><b>${L.n.toLocaleString()}</b></div>`;
+  document.getElementById('t1').textContent = `${L.label} · 예측 시점별 평균 오차 (분)`;
+  document.getElementById('t2').textContent = `${L.label} · 시간대별 평균 오차 (분)`;
+  charts.forEach(c => c.destroy());
+  const hours = L.by_hour.filter(h => h.n > 0);
+  charts = [
+    barChart('c1', L.by_lead.map(b => b.bucket), L.by_lead.map(b => b.mean), L.by_lead.map(b => b.n), '도착 몇 분 전에 본 예측인가'),
+    barChart('c2', hours.map(h => h.hour + '시'), hours.map(h => h.mean), hours.map(h => h.n), ''),
+  ];
+  document.getElementById('table').innerHTML =
+    '<tr><th>구분</th><th>평균 오차</th><th>표준편차</th><th>±1분 적중</th><th>표본</th></tr>' +
+    [...L.by_lead.map(b => [b.bucket, b]), ...hours.map(h => [h.hour + '시', h])]
+      .map(([k, v]) => `<tr><td>${k}</td><td>${fmt(v.mean)}</td><td>${v.sd ?? '–'}</td><td>${v.within1 ?? '–'}%</td><td>${v.n}</td></tr>`).join('');
+}
+
+(async () => {
+  data = await (await fetch('/api/stats')).json();
+  document.getElementById('meta').textContent =
+    `저장된 스냅샷 ${data.n_snapshots.toLocaleString()}건 · 비교 가능한 예측 ${data.n_errors.toLocaleString()}건`;
+  const keys = Object.keys(data.lines);
+  if (!keys.length) { document.getElementById('empty').hidden = false; return; }
+  if (data.demo) document.getElementById('demo-note').innerHTML =
+    '<p class="banner inline">⚠ 가상(시뮬레이션) 데이터가 포함된 분석입니다. 실제 수집 후 <code>--clear-demo</code>로 지우세요.</p>';
+  document.getElementById('body').hidden = false;
+  document.getElementById('lines').innerHTML = keys.map(k =>
+    `<button class="chip" data-k="${k}">${esc(data.lines[k].label)}</button>`).join('');
+  document.querySelectorAll('#lines .chip').forEach(b => b.onclick = () => { key = b.dataset.k; render(); });
+  key = keys[0]; render();
+})();
+</script>
+{% endblock %}

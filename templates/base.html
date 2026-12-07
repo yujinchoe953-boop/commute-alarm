@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}그냥 열기만 해 · 출발 시각 알리미{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">🚇 그냥 열기만 해</a>
+    <nav>
+      <a href="/" class="{{ 'on' if request.path == '/' }}">내 경로</a>
+      <a href="/build" class="{{ 'on' if request.path == '/build' }}">경로 만들기</a>
+      <a href="/station" class="{{ 'on' if request.path == '/station' }}">역 검색</a>
+      <a href="/stats" class="{{ 'on' if request.path == '/stats' }}">예측 분석</a>
+    </nav>
+  </header>
+  {% if demo %}
+  <div class="banner">데모 모드 · API 키가 없어 가상 데이터로 동작 중입니다 (.env에 키를 넣으면 실시간으로 바뀝니다)</div>
+  {% endif %}
+  <main>{% block content %}{% endblock %}</main>
+  <footer>데이터: 서울 열린데이터광장 지하철 실시간 도착정보 · 경로는 이 브라우저에만 저장돼요</footer>
+  <script>
+    const hm = ts => new Date(ts * 1000).toLocaleTimeString('ko-KR',
+      {hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul'});
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+      ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+    // ── 사용자 경로 저장소 (브라우저 localStorage, 서버에는 저장 안 함) ──
+    const Store = {
+      KEY: 'commute.routes',
+      all() { try { return JSON.parse(localStorage.getItem(this.KEY)) || []; } catch { return []; } },
+      save(list) { localStorage.setItem(this.KEY, JSON.stringify(list)); },
+      put(route, i) {
+        const list = this.all();
+        if (i === undefined || i === null || i < 0 || i >= list.length) { list.push(route); i = list.length - 1; }
+        else list[i] = route;
+        this.save(list); return i;
+      },
+      remove(i) { const list = this.all(); list.splice(i, 1); this.save(list); },
+    };
+    // 경로 ↔ 공유 링크 (JSON을 base64url로)
+    const encodeRoute = r => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(r))))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const decodeRoute = s => JSON.parse(new TextDecoder().decode(
+      Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h2 id="title">경로 만들기</h2>
+  <p class="muted small">집 → 역 → (환승) → 목적지 순서로 입력하세요. 지하철은 승차역을 입력하고 <b>방향 찾기</b>를 누르면 실시간으로 탈 수 있는 방향이 나와요.</p>
+  <label class="field">경로 이름 <input id="name" maxlength="30" placeholder="예: 출근, 등교"></label>
+  <label class="field">출발지 → 첫 역까지 걸어서 <span class="unit"><input id="start_walk" type="number" min="0" max="60" inputmode="numeric"> 분</span></label>
+</section>
+
+<div id="legs"></div>
+
+<button type="button" id="add" class="btn ghost wide">＋ 구간 추가 (환승)</button>
+
+<section class="card">
+  <label class="field">목표 도착 시각 <small class="muted">(선택)</small>
+    <input id="target" type="time"></label>
+  <p class="muted small">입력하면 "늦어도 몇 시에 나가야 하는지"도 알려드려요.</p>
+</section>
+
+<p id="err" class="late"></p>
+<div class="actions">
+  <button type="button" id="save" class="btn">저장하고 보기</button>
+  <a href="/" class="small-btn ghost">취소</a>
+</div>
+
+<section class="card">
+  <h2>예시 불러오기</h2>
+  <div class="chips" id="presets"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PRESETS = {{ presets|tojson }};
+const editIndex = new URLSearchParams(location.search).get('i');
+const blankSubway = () => ({type: 'subway', station: '', line_id: '', updn: '', dir_label: '', alight: '', ride: 10, no_express: false, walk_after: 0});
+const blankFixed = () => ({type: 'fixed', name: '', station: '', alight: '', headway: 10, ride: 10, walk_after: 0});
+let route = editIndex !== null && Store.all()[+editIndex]
+  ? structuredClone(Store.all()[+editIndex])
+  : {name: '', start_walk: 5, legs: [blankSubway()], target: ''};
+const dirCache = {};  // 승차역별 방향 목록
+
+function bindTop() {
+  document.getElementById('title').textContent = editIndex !== null ? '경로 편집' : '경로 만들기';
+  for (const k of ['name', 'start_walk', 'target']) {
+    const el = document.getElementById(k);
+    el.value = route[k] ?? '';
+    el.oninput = () => { route[k] = el.type === 'number' ? +el.value : el.value; };
+  }
+}
+
+function dirButtons(leg, i) {
+  const list = dirCache[leg.station];
+  if (!list) return leg.line_id
+    ? `<p class="small">선택됨: <b>${esc(leg.dir_label)}</b></p>` : '';
+  if (list.error) return `<p class="late small">${esc(list.error)}</p>`;
+  if (!list.length) return `<p class="late small">지금 이 역에 조회되는 열차가 없어요. 역 이름을 확인해 주세요 (예: 서울역 → 서울).</p>`;
+  return `<div class="dirs">${list.map((d, j) => {
+    const on = d.line_id === leg.line_id && d.updn === leg.updn;
+    return `<button type="button" class="dir ${on ? 'on' : ''}" data-i="${i}" data-j="${j}">
+      <b>${esc(d.line)} · ${esc(d.updn)}</b><span class="muted small">${esc(d.example)}${d.dests.length ? ' · 종착 ' + esc(d.dests.join(', ')) : ''}</span>
+      ${d.has_express ? '<span class="small">⚡ 이 방향은 급행도 와요</span>' : ''}</button>`;
+  }).join('')}</div>`;
+}
+
+function legCard(leg, i) {
+  const last = i === route.legs.length - 1;
+  const sub = leg.type === 'subway';
+  return `<section class="card leg" data-i="${i}">
+    <div class="leg-head"><b>${i + 1}번째 탑승</b>
+      <div class="seg">
+        <button type="button" data-type="subway" class="${sub ? 'on' : ''}">지하철 (실시간)</button>
+        <button type="button" data-type="fixed" class="${sub ? '' : 'on'}">기타 노선</button>
+      </div>
+      ${route.legs.length > 1 ? `<button type="button" class="x" data-del="${i}" aria-label="구간 삭제">✕</button>` : ''}
+    </div>
+    ${sub ? '' : `<label class="field">노선 이름 <input data-k="name" value="${esc(leg.name)}" placeholder="예: 에버라인, 마을버스"></label>`}
+    <label class="field">승차역
+      <span class="row"><input data-k="station" value="${esc(leg.station)}" placeholder="예: 수원">
+      ${sub ? `<button type="button" class="small-btn" data-find="${i}">방향 찾기</button>` : ''}</span></label>
+    ${sub ? dirButtons(leg, i) : `<label class="field">배차 간격 <span class="unit"><input data-k="headway" type="number" min="1" max="60" value="${leg.headway}"> 분마다</span></label>
+      <p class="muted small">실시간 정보가 없는 노선은 배차 간격으로 다음 차를 추정해요.</p>`}
+    <label class="field">하차역 <input data-k="alight" value="${esc(leg.alight)}" placeholder="예: 의왕"></label>
+    <label class="field">타고 가는 시간 <span class="unit"><input data-k="ride" type="number" min="1" max="180" value="${leg.ride}"> 분</span></label>
+    ${sub ? `<label class="check"><input type="checkbox" data-k="no_express" ${leg.no_express ? 'checked' : ''}> 급행은 안 타요 (하차역에 급행이 안 설 때)</label>
+      <p class="muted small hint">체크하면 출발 시각을 계산할 때 급행 열차는 빼고 일반 열차만 써요. 위 방향 목록은 바뀌지 않아요.</p>` : ''}
+    <label class="field">${last ? '내려서 목적지까지 걸어서' : '내려서 다음 승강장까지 (환승)'}
+      <span class="unit"><input data-k="walk_after" type="number" min="0" max="60" value="${leg.walk_after}"> 분</span></label>
+  </section>`;
+}
+
+function render() {
+  const box = document.getElementById('legs');
+  box.innerHTML = route.legs.map(legCard).join('');
+  box.querySelectorAll('.leg').forEach(card => {
+    const leg = route.legs[+card.dataset.i];
+    card.querySelectorAll('[data-k]').forEach(el => el.oninput = el.onchange = () => {
+      const k = el.dataset.k;
+      leg[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value;
+      if (k === 'station' && leg.type === 'subway') { leg.line_id = ''; leg.updn = ''; leg.dir_label = ''; }
+    });
+    card.querySelectorAll('[data-type]').forEach(b => b.onclick = () => {
+      if (leg.type === b.dataset.type) return;
+      const keep = {station: leg.station, alight: leg.alight, ride: leg.ride, walk_after: leg.walk_after};
+      route.legs[+card.dataset.i] = {...(b.dataset.type === 'subway' ? blankSubway() : blankFixed()), ...keep};
+      render();
+    });
+  });
+  box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { route.legs.splice(+b.dataset.del, 1); render(); });
+  box.querySelectorAll('[data-find]').forEach(b => b.onclick = () => findDirs(+b.dataset.find));
+  box.querySelectorAll('.dir').forEach(b => b.onclick = () => {
+    const leg = route.legs[+b.dataset.i], d = dirCache[leg.station][+b.dataset.j];
+    Object.assign(leg, {line_id: d.line_id, updn: d.updn, dir_label: `${d.line} ${d.updn} (${d.example})`});
+    render();
+  });
+  document.getElementById('add').hidden = route.legs.length >= 6;
+}
+
+async function findDirs(i) {
+  const leg = route.legs[i];
+  leg.station = leg.station.trim().replace(/역$/, '');
+  if (!leg.station) return alert('승차역을 먼저 입력해 주세요');
+  try {
+    const d = await (await fetch('/api/directions?station=' + encodeURIComponent(leg.station))).json();
+    dirCache[leg.station] = d.error ? {error: d.error} : d.directions;
+  } catch (e) { dirCache[leg.station] = {error: '서버 연결 실패'}; }
+  render();
+}
+
+document.getElementById('add').onclick = () => {
+  const prev = route.legs[route.legs.length - 1];
+  route.legs.push({...blankSubway(), station: prev.alight || ''});
+  if (!prev.walk_after) prev.walk_after = 4;
+  render();
+};
+
+document.getElementById('save').onclick = async () => {
+  const err = document.getElementById('err');
+  if (!route.name.trim()) return err.textContent = '경로 이름을 입력해 주세요';
+  const bad = route.legs.findIndex(l => l.type === 'subway' && !l.line_id);
+  if (bad >= 0) return err.textContent = `${bad + 1}번째 탑승: '방향 찾기'를 눌러 방향을 골라 주세요`;
+  const r = await fetch('/api/plan', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(route)});
+  const d = await r.json();
+  if (d.error) return err.textContent = d.error;
+  location.href = '/?i=' + Store.put(route, editIndex === null ? null : +editIndex);
+};
+
+document.getElementById('presets').innerHTML = PRESETS.map((p, i) =>
+  `<button type="button" class="chip" data-p="${i}">${esc(p.name)}</button>`).join('');
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+  route = structuredClone(PRESETS[+b.dataset.p]); bindTop(); render();
+});
+
+bindTop();
+render();
+</script>
+{% endblock %}
