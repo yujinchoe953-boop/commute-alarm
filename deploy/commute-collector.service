@@ -1,0 +1,14 @@
+# /etc/systemd/system/commute-collector.service
+[Unit]
+Description=Commute alarm data collector
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/commute-alarm
+ExecStart=/home/ubuntu/commute-alarm/venv/bin/python collector.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

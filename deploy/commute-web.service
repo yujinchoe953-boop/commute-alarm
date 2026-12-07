@@ -1,0 +1,13 @@
+# /etc/systemd/system/commute-web.service
+[Unit]
+Description=Commute alarm web (gunicorn)
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/commute-alarm
+ExecStart=/home/ubuntu/commute-alarm/venv/bin/gunicorn -w 2 -b 0.0.0.0:5000 app:app
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
