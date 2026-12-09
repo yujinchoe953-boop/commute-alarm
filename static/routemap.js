@@ -1,4 +1,4 @@
-// 경로 지도 (Leaflet + OpenStreetMap/CARTO 지도) · 노선 색은 수도권 전철 공식 색
+// 경로 지도 (Leaflet + OpenStreetMap 지도) · 노선 색은 수도권 전철 공식 색
 const LINE_COLOR = {
   '1001': '#0052A4', '1002': '#00A84D', '1003': '#EF7C1C', '1004': '#00A5DE', '1005': '#996CAC',
   '1006': '#CD7C2F', '1007': '#747F00', '1008': '#E6186C', '1009': '#BDB092', '1075': '#F5A200',
@@ -19,8 +19,9 @@ const hasGeo = route => (route.legs || []).some(l => (l.geo || []).length > 1);
 function drawRouteMap(el, route, old) {
   if (old) old.remove();
   const map = L.map(el, {scrollWheelZoom: false, zoomControl: true});
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; OpenStreetMap contributors &copy; CARTO', subdomains: 'abcd', maxZoom: 18,
+  // 키가 필요 없는 OpenStreetMap 기본 지도 (흐리게 해서 노선이 잘 보이게)
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18, className: 'map-tiles',
   }).addTo(map);
   const all = [];
   route.legs.forEach((leg, i) => {

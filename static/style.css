@@ -157,3 +157,4 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 5px; font-size: 1
 .via { color: var(--muted); margin-top: 2px; }
 .live { margin-top: 3px; }
 @media (max-width: 480px) { .od { grid-template-columns: 1fr; } .swap { justify-self: center; } .map.big { height: 280px; } }
+.map-tiles { filter: grayscale(.6) brightness(1.04); }
