@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS api_cache (station TEXT PRIMARY KEY, ts REAL, body TE
 
 -- 날짜별 API 호출 횟수 (하루 1,000건 제한 관리)
 CREATE TABLE IF NOT EXISTS api_calls (day TEXT PRIMARY KEY, n INTEGER);
+
+-- ODsay 길찾기·역 검색 응답 캐시 (호출 수 절약)
+CREATE TABLE IF NOT EXISTS odsay_cache (k TEXT PRIMARY KEY, ts REAL, body TEXT);
 """
 
 

@@ -3,7 +3,7 @@ from flask import Flask, jsonify, render_template, request
 import config
 import planner
 import stats
-from services import subway
+from services import odsay, subway
 from services.common import now
 
 app = Flask(__name__)
@@ -54,6 +54,26 @@ def api_directions():
         return jsonify(error=str(e)), 502
 
 
+@app.route("/api/search-station")
+def api_search_station():
+    """경로 자동 만들기: 역 이름 자동완성 (ODsay 역 검색)."""
+    try:
+        return jsonify(stations=odsay.search_station(request.args.get("q", "")), demo=config.DEMO_ODSAY)
+    except odsay.OdsayUnavailable as e:
+        return jsonify(error=str(e)), 502
+
+
+@app.post("/api/auto-route")
+def api_auto_route():
+    """출발역·도착역 → 지하철 경로 후보 (노선, 환승, 구간별 탑승 시간, 역 좌표 자동 입력)."""
+    body = request.get_json(silent=True) or {}
+    try:
+        return jsonify(candidates=odsay.find_routes(body.get("from") or {}, body.get("to") or {}),
+                       demo=config.DEMO_ODSAY)
+    except odsay.OdsayUnavailable as e:
+        return jsonify(error=str(e)), 502
+
+
 @app.route("/api/station")
 def api_station():
     name = request.args.get("name", "").strip()[:20]
@@ -72,7 +92,9 @@ def api_stats():
 
 @app.route("/api/status")
 def api_status():
-    return jsonify(demo=config.DEMO_SUBWAY, calls_today=subway.calls_today(), daily_limit=config.DAILY_LIMIT)
+    return jsonify(demo=config.DEMO_SUBWAY, calls_today=subway.calls_today(), daily_limit=config.DAILY_LIMIT,
+                   odsay_demo=config.DEMO_ODSAY, odsay_calls_today=odsay.calls_today(),
+                   odsay_daily_limit=config.ODSAY_DAILY_LIMIT)
 
 
 @app.route("/health")

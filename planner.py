@@ -35,6 +35,19 @@ def _txt(v, n=20):
     return re.sub(r"[<>\"'`]", "", str(v or ""))[:n].strip()
 
 
+def _geo(v):
+    """지도·노선도용 역 좌표 [[위도, 경도, 역이름], ...] (경로 자동 만들기에서 채워짐)."""
+    out = []
+    for p in (v if isinstance(v, list) else [])[:80]:
+        try:
+            lat, lng = float(p[0]), float(p[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if 33 <= lat <= 39 and 124 <= lng <= 132:
+            out.append([round(lat, 5), round(lng, 5), _txt(p[2] if len(p) > 2 else "")])
+    return out
+
+
 def sanitize_route(r: dict) -> dict:
     if not isinstance(r, dict):
         raise ValueError("경로 형식이 올바르지 않아요")
@@ -46,7 +59,8 @@ def sanitize_route(r: dict) -> dict:
         if not isinstance(l, dict):
             raise ValueError("구간 형식이 올바르지 않아요")
         common = {"station": _txt(l.get("station")).removesuffix("역"), "alight": _txt(l.get("alight")).removesuffix("역"),
-                  "ride": _num(l.get("ride"), 1, 180, 10), "walk_after": _num(l.get("walk_after"), 0, 60, 0)}
+                  "ride": _num(l.get("ride"), 1, 180, 10), "walk_after": _num(l.get("walk_after"), 0, 60, 0),
+                  "geo": _geo(l.get("geo")), "line_name": _txt(l.get("line_name"))}
         if l.get("type") == "fixed":
             legs.append({"type": "fixed", "name": _txt(l.get("name")) or "기타 노선",
                          "headway": _num(l.get("headway"), 1, 60, 10), **common})
@@ -58,6 +72,7 @@ def sanitize_route(r: dict) -> dict:
                 raise ValueError("승차역을 입력해 주세요")
             legs.append({"type": "subway", "line_id": line_id, "updn": updn,
                          "dir_label": _txt(l.get("dir_label"), 40), "no_express": bool(l.get("no_express")),
+                         "next": _txt(l.get("next")),
                          **common})
     target = _txt(r.get("target"), 5)
     return {"name": _txt(r.get("name"), 30) or "내 경로", "start_walk": _num(r.get("start_walk"), 0, 60, 0),
@@ -110,15 +125,16 @@ def collect_departures(steps):
             s["bias"] = max(-MAX_BIAS_MIN, min(MAX_BIAS_MIN, s["rel"]["mean"])) if s["rel"] else 0.0
             try:
                 # 실측 보정: "평균 2분 늦게 온다"면 실시간 도착 예정 시각에 2분을 더해서 계산
-                result[i] = [(r["arrive_at"] + s["bias"] * 60, "실시간") for r in subway.departures_for(s)]
+                result[i] = [(r["arrive_at"] + s["bias"] * 60, "실시간", r.get("at") or "", r.get("msg") or "")
+                             for r in subway.departures_for(s)]
                 if not result[i]:
                     notes.append(f"{s['label']}: 지금 조회되는 열차가 없어 배차간격으로 추정했어요")
             except subway.ApiUnavailable as e:
                 notes.append(f"{s['label']}: 실시간 정보 없음 ({e}) → 배차간격 추정")
-                result[i] = [(d.timestamp(), "추정") for d in
+                result[i] = [(d.timestamp(), "추정", "", "") for d in
                              grid_departures(line_headway(s["line_id"], t), s["station"] + s["updn"], t, count=6)]
         elif s["kind"] == "fixed":
-            result[i] = [(d.timestamp(), "추정") for d in
+            result[i] = [(d.timestamp(), "추정", "", "") for d in
                          grid_departures(s["headway"], s["station"] + s["name"], t, count=40)]
     return result, notes
 
@@ -131,13 +147,13 @@ def _headway_min(step, at):
 
 def _next_vehicle(deps, at, step):
     """at 이후 가장 빠른 차량. 실시간 목록을 넘어가면 배차간격으로 이어붙여 추정."""
-    for ts, src in deps:
+    for ts, src, where, msg in deps:
         if ts >= at:
-            return ts, src
+            return ts, src, where, msg
     hw = _headway_min(step, at) * 60
     last = deps[-1][0] if deps else at
     k = max(1, math.ceil((at - last) / hw))
-    return last + k * hw, "추정"
+    return last + k * hw, "추정", "", ""
 
 
 def simulate(steps, deps, leave_ts):
@@ -148,9 +164,10 @@ def simulate(steps, deps, leave_ts):
             out.append({"label": s["label"], "kind": "walk", "start": t, "end": t + s["minutes"] * 60})
             t += s["minutes"] * 60
             continue
-        board, src = _next_vehicle(deps.get(i, []), t, s)
+        board, src, where, msg = _next_vehicle(deps.get(i, []), t, s)
         out.append({"label": s["label"], "kind": s["kind"], "sigma": _sigma_min(s), "ready": t,
-                    "board": board, "wait": board - t, "source": src, "end": board + s["ride"] * 60})
+                    "board": board, "wait": board - t, "source": src, "end": board + s["ride"] * 60,
+                    "where": where, "msg": msg, "via": [g[2] for g in s.get("geo", [])[1:-1]]})
         t = board + s["ride"] * 60
     return {"leave": leave_ts, "arrive": t, "steps": out}
 

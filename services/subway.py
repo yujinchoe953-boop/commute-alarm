@@ -102,6 +102,7 @@ def _normalize(row: dict, fetched_at: float) -> dict | None:
         "arrive_at": fetched_at + sec,
         "arvl_cd": str(row.get("arvlCd", "")),
         "msg": row.get("arvlMsg2", ""),
+        "at": row.get("arvlMsg3", ""),  # 열차가 지금 있는 역
     }
 
 
@@ -194,7 +195,10 @@ def directions(station: str) -> list[dict]:
     for r in fetch_arrivals(station):
         k = (r["line_id"], r["updn"])
         v = seen.setdefault(k, {"line_id": r["line_id"], "line": r["line"], "updn": r["updn"],
-                                "example": "", "has_express": False, "dests": set()})
+                                "example": "", "has_express": False, "dests": set(), "toward": set()})
+        m = re.search(r"([^\s-]+)방면", r["heading"] or "")
+        if m:
+            v["toward"].add(m.group(1))  # '광운대행 - 화서방면' → 다음 역 '화서'
         if is_express(r):
             v["has_express"] = True
         elif not v["example"]:
@@ -206,6 +210,7 @@ def directions(station: str) -> list[dict]:
         v["example"] = v["example"] or v.pop("_any")
         v.pop("_any", None)
         v["dests"] = sorted(d for d in v["dests"] if d)
+        v["toward"] = sorted(v["toward"])
         out.append(v)
     return sorted(out, key=lambda v: (v["line_id"], v["updn"]))
 

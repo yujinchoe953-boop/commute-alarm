@@ -8,6 +8,9 @@ load_dotenv()
 # ── API 키 (.env 파일에 넣기, 코드/GitHub에 직접 쓰지 말 것!) ──────────
 SEOUL_SUBWAY_KEY = os.getenv("SEOUL_SUBWAY_KEY", "").strip()  # 서울 열린데이터광장 '실시간 지하철' 인증키
 DEMO_SUBWAY = not SEOUL_SUBWAY_KEY  # 키가 없으면 가상 데이터로 동작
+ODSAY_KEY = os.getenv("ODSAY_KEY", "").strip()  # ODsay LAB 대중교통 길찾기 키 (경로 자동 만들기)
+DEMO_ODSAY = not ODSAY_KEY
+ODSAY_DAILY_LIMIT = int(os.getenv("ODSAY_DAILY_LIMIT", "900"))
 
 DB_PATH = os.getenv("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "commute.db"))
 
@@ -26,6 +29,10 @@ HEADWAY = {
     "1002": {"peak": 3, "normal": 6},    # 2호선
 }
 PEAK_HOURS = [(7, 9), (18, 20)]
+
+# 실시간 정보가 없는 노선(경전철 등)을 자동으로 추가할 때 쓰는 배차 간격(분)
+FIXED_HEADWAY = {"에버라인": 6, "의정부": 6, "김포": 4, "인천": 6}
+FIXED_HEADWAY_DEFAULT = 8
 
 # 예측 오차 기본값(분). collector가 데이터를 모으면 실측 값으로 바뀜.
 DEFAULT_SIGMA = 1.5

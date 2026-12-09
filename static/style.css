@@ -131,3 +131,29 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 5px; font-size: 1
 .rel-list li + li { border-top: 1px solid var(--line); }
 .meter { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; max-width: 260px; }
 .meter span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+
+/* ── 경로 자동 만들기 / 지도 ── */
+.od { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: end; }
+.od .field { margin: 6px 0; }
+.swap { background: var(--surface); color: var(--text); border: 1px solid var(--line); padding: 8px 10px; margin-bottom: 6px; }
+.sugg-wrap { position: relative; }
+.sugg { position: absolute; z-index: 1000; top: 100%; left: 0; right: 0; list-style: none; margin: 4px 0 0; padding: 4px;
+        background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.12);
+        max-height: 260px; overflow-y: auto; font-weight: 400; }
+.sugg li { padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.sugg li:hover { background: var(--bg); }
+.cands { display: flex; flex-direction: column; gap: 8px; }
+.cand { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; background: var(--surface);
+        color: var(--text); border: 1px solid var(--line); padding: 11px 13px; }
+.cand.on { border: 2px solid var(--accent); padding: 10px 12px; }
+.cand-top b { font-size: 20px; }
+.cand-lines { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.line-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: var(--text); }
+.line-chip i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.map { height: 260px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); margin: 6px 0 10px; z-index: 0; }
+.map.big { height: 340px; }
+.map-label { background: #fff; border: 1px solid #d0d5dc; color: #222; font-weight: 700; font-size: 12px; box-shadow: none; }
+.map-label::before { display: none; }
+.via { color: var(--muted); margin-top: 2px; }
+.live { margin-top: 3px; }
+@media (max-width: 480px) { .od { grid-template-columns: 1fr; } .swap { justify-self: center; } .map.big { height: 280px; } }

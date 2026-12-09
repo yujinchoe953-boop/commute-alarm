@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}그냥 열기만 해 · 출발 시각 알리미{% endblock %}</title>
+  <title>{% block title %}통학 출발 시각 추천{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block head %}{% endblock %}
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="/">🚇 그냥 열기만 해</a>
+    <a class="brand" href="/">🚇 통학 출발 시각</a>
     <nav>
       <a href="/" class="{{ 'on' if request.path == '/' }}">내 경로</a>
       <a href="/build" class="{{ 'on' if request.path == '/build' }}">경로 만들기</a>
@@ -20,7 +21,7 @@
   <div class="banner">데모 모드 · API 키가 없어 가상 데이터로 동작 중입니다 (.env에 키를 넣으면 실시간으로 바뀝니다)</div>
   {% endif %}
   <main>{% block content %}{% endblock %}</main>
-  <footer>데이터: 서울 열린데이터광장 지하철 실시간 도착정보 · 경로는 이 브라우저에만 저장돼요</footer>
+  <footer>데이터: 서울 열린데이터광장 지하철 실시간 도착정보 · ODsay 대중교통 길찾기 · 지도 © OpenStreetMap, CARTO<br>경로는 이 브라우저에만 저장돼요</footer>
   <script>
     const hm = ts => new Date(ts * 1000).toLocaleTimeString('ko-KR',
       {hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul'});

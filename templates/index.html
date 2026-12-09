@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">{% endblock %}
 {% block content %}
 
 <!-- 저장된 경로가 없을 때 -->
@@ -23,6 +24,13 @@
 
   <!-- ① 최적 vs 안전: 측정한 예측 오차로 환승 위험까지 고려한 두 가지 추천 -->
   <section id="choice" class="choice" hidden></section>
+
+  <!-- 경로 지도 + 노선 (경로 자동 만들기로 만든 경로) -->
+  <section id="map-card" class="card" hidden>
+    <h2>🗺 경로 지도 <small id="map-sum"></small></h2>
+    <div id="map" class="map big"></div>
+    <div id="map-lines" class="cand-lines"></div>
+  </section>
 
   <!-- ② 이 경로의 도착 예측 신뢰도 (collector 실측 데이터) -->
   <section id="rel" class="card" hidden></section>
@@ -51,6 +59,8 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='routemap.js') }}"></script>
 <script>
 const PRESETS = {{ presets|tojson }};
 const ICON = {good: '✓', warning: '⚠', serious: '⚠'};
@@ -187,9 +197,26 @@ function renderTimeline(o) {
     const wait = Math.round(s.wait / 60);
     const risk = s.p_success !== undefined && s.p_success < 0.8
       ? `<span class="badge serious">⚠ 환승 ${pct(s.p_success)}</span>` : '';
+    const live = s.source === '실시간' && s.where
+      ? `<div class="live small">🚇 이 열차는 지금 <b>${esc(s.where)}</b> 부근${s.msg ? ' · ' + esc(s.msg) : ''}</div>` : '';
+    const via = (s.via || []).length
+      ? `<div class="via small">${esc(s.via.length > 6 ? s.via.slice(0, 3).join(' · ') + ` … ${s.via.length - 3}개 역 더` : s.via.join(' · '))}</div>` : '';
     return `<li class="ride"><span class="t">${hm(s.board)}</span>${KIND_ICON[s.kind]} <b>${esc(s.label)}</b>
-      <div class="muted small">대기 ${wait}분 · ${s.source === '실시간' ? '실시간 정보' : '배차간격 추정'} · ${hm(s.end)} 하차 ${risk}</div></li>`;
+      <div class="muted small">대기 ${wait}분 · ${s.source === '실시간' ? '실시간 정보' : '배차간격 추정'} · ${hm(s.end)} 하차 ${risk}</div>${live}${via}</li>`;
   }).join('');
+}
+
+let map = null, mapFor = null;
+function renderMap() {
+  const r = current(), card = document.getElementById('map-card');
+  card.hidden = !hasGeo(r);
+  if (card.hidden || mapFor === r) return;  // 같은 경로면 30초 갱신 때 다시 그리지 않음
+  mapFor = r;
+  map = drawRouteMap(document.getElementById('map'), r, map);
+  const n = r.legs.reduce((a, l) => a + Math.max(0, (l.geo || []).length - 1), 0);
+  document.getElementById('map-sum').textContent = `· ${n}개 역 · 환승 ${r.legs.length - 1}회`;
+  document.getElementById('map-lines').innerHTML = r.legs.map(l =>
+    `${lineChip(l)} <span class="muted small">${esc(l.station)}→${esc(l.alight)} ${l.ride}분</span>`).join('<span class="muted"> › </span>');
 }
 
 function renderPlan() {
@@ -198,6 +225,7 @@ function renderPlan() {
   renderChoice(plan.choice);
   renderReliability(plan.reliability);
   renderTarget(plan.target);
+  renderMap();
   renderOptions();
   const pick = selected === 'safe' ? plan.choice.safe : selected === 'opt' ? plan.options[0] : plan.options[+selected];
   renderTimeline(pick || plan.options[0]);
