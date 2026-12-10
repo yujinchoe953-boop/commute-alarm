@@ -95,6 +95,7 @@ python app.py
 ```
 SEOUL_SUBWAY_KEY=발급받은키
 ODSAY_KEY=ODsay에서_발급받은키
+# Basic 등급은 하루 30건 → 받아 온 역은 저장해 두고 자동완성은 저장된 역부터 찾는다 (ODSAY_DAILY_LIMIT 기본 28)
 ```
 - ODsay 키: https://lab.odsay.com → 회원가입 → 애플리케이션 등록 → 플랫폼 **Server**, 서버 IP(EC2 탄력적 IP) 등록 → API Key 복사
 동작 확인: `python collector.py --once` → "저장 N건"이 0보다 크면 성공

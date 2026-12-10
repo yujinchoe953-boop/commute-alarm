@@ -52,7 +52,7 @@ def _call(endpoint: str, params: dict, ttl: int) -> dict:
         if hit and time.time() - hit["ts"] < ttl:
             return json.loads(hit["body"])
         if calls_today() >= config.ODSAY_DAILY_LIMIT:
-            raise OdsayUnavailable("오늘 길찾기 API 호출 한도를 다 썼어요")
+            raise OdsayUnavailable("오늘 길찾기 API 호출 한도(하루 30건)를 다 썼어요. 내일 다시 하거나 아래에서 직접 입력해 주세요")
         con.execute("INSERT INTO api_calls(day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1",
                     (_calls_key(),))
         con.commit()
@@ -113,12 +113,36 @@ def _r(v):
 
 
 # ── 공개 함수 ────────────────────────────────────────────────────
+JAMO = re.compile(r"[ㄱ-ㅎㅏ-ㅣ]")
+
+
+def _remember(stations: list[dict]):
+    """받아 온 역을 저장해 두고, 다음 자동완성부터는 호출 없이 쓴다."""
+    con = connect()
+    con.executemany("INSERT OR REPLACE INTO odsay_station VALUES (?,?,?,?,?,?)",
+                    [(s["name"], s["line"], s["line_id"], s["x"], s["y"], s.get("city", ""))
+                     for s in stations if s.get("name") and s.get("x") is not None])
+    con.commit()
+    con.close()
+
+
+def _local(q: str) -> list[dict]:
+    con = connect()
+    rows = con.execute("SELECT * FROM odsay_station WHERE name LIKE ? ORDER BY name = ? DESC, length(name), name LIMIT 12",
+                       (q + "%", q)).fetchall()
+    con.close()
+    return [dict(r) for r in rows]
+
+
 def search_station(q: str) -> list[dict]:
     q = station_name(q)[:20]
-    if not q:
+    if not q or JAMO.search(q):  # 한글 조합 중(ㄱ, 가ㄴ …)에는 호출하지 않음
         return []
     if config.DEMO_ODSAY:
         return [s for s in _DEMO_STATIONS if q in s["name"]][:8]
+    hit = _local(q) or (_remember(_DEMO_STATIONS) or _local(q))  # 처음엔 기본 역 몇 개를 넣어 둠
+    if hit:  # 예전에 받아 둔 역 → API 호출 0번
+        return hit
     rows = (_call("searchStation", {"stationName": q, "stationClass": 2}, CACHE_STATION)
             .get("result", {}).get("station", []))
     out, seen = [], set()
@@ -130,6 +154,7 @@ def search_station(q: str) -> list[dict]:
         seen.add(k)
         out.append({"name": name, "line": short_lane(lane), "line_id": seoul_line_id(lane),
                     "x": _r(s.get("x")), "y": _r(s.get("y")), "city": s.get("laneCity", "")})
+    _remember(out)
     return out[:12]
 
 
@@ -212,6 +237,9 @@ def find_routes(a: dict, b: dict, limit=3) -> list[dict]:
         out.append(c)
         if len(out) >= limit:
             break
+    if not config.DEMO_ODSAY:  # 지나가는 역도 저장 → 다음 검색은 호출 없이
+        _remember([{"name": g[2], "line": short_lane(l.get("line_name", "")), "line_id": l.get("line_id"),
+                    "x": g[1], "y": g[0]} for c in out for l in c["route"]["legs"] for g in l.get("geo", [])])
     return out
 
 

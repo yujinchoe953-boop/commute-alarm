@@ -10,7 +10,7 @@ SEOUL_SUBWAY_KEY = os.getenv("SEOUL_SUBWAY_KEY", "").strip()  # 서울 열린데
 DEMO_SUBWAY = not SEOUL_SUBWAY_KEY  # 키가 없으면 가상 데이터로 동작
 ODSAY_KEY = os.getenv("ODSAY_KEY", "").strip()  # ODsay LAB 대중교통 길찾기 키 (경로 자동 만들기)
 DEMO_ODSAY = not ODSAY_KEY
-ODSAY_DAILY_LIMIT = int(os.getenv("ODSAY_DAILY_LIMIT", "900"))
+ODSAY_DAILY_LIMIT = int(os.getenv("ODSAY_DAILY_LIMIT", "28"))  # Basic 등급은 하루 30건
 
 DB_PATH = os.getenv("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "commute.db"))
 

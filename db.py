@@ -17,6 +17,10 @@ CREATE TABLE IF NOT EXISTS api_calls (day TEXT PRIMARY KEY, n INTEGER);
 
 -- ODsay 길찾기·역 검색 응답 캐시 (호출 수 절약)
 CREATE TABLE IF NOT EXISTS odsay_cache (k TEXT PRIMARY KEY, ts REAL, body TEXT);
+
+-- 한 번이라도 받아 온 역 (이름·노선·좌표). 자동완성은 여기서 먼저 찾아서 ODsay 호출을 아낀다
+CREATE TABLE IF NOT EXISTS odsay_station (name TEXT, line TEXT, line_id TEXT, x REAL, y REAL, city TEXT,
+                                          PRIMARY KEY (name, line));
 """
 
 

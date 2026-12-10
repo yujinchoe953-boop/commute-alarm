@@ -158,7 +158,7 @@ function setupSuggest(which) {
     pick[which] = null;
     clearTimeout(timer);
     const q = input.value.trim().replace(/역$/, '');
-    if (!q) { list.hidden = true; return; }
+    if (!q || /[ㄱ-ㅎㅏ-ㅣ]/.test(q)) { list.hidden = true; return; }  // 한글 조합 중엔 검색 안 함
     timer = setTimeout(async () => {
       try {
         const d = await (await fetch('/api/search-station?q=' + encodeURIComponent(q))).json();
@@ -174,7 +174,7 @@ function setupSuggest(which) {
           list.hidden = true;
         });
       } catch { list.hidden = true; }
-    }, 300);
+    }, 600);
   };
   input.onblur = () => setTimeout(() => { list.hidden = true; }, 150);
 }
