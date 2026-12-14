@@ -134,3 +134,7 @@ ODSAY_KEY=ODsay에서_발급받은키
 - [ ] 에버라인 배차 간격, 도보 시간을 실제에 맞게 조정 (`config.py`의 `PRESETS`, 또는 사이트에서 편집)
 - [ ] 실제 데이터가 쌓이면 가상 데이터 삭제: `python collector.py --clear-demo`
 - [ ] `/api/status`로 하루 호출 수가 1,000건을 넘지 않는지 확인
+
+## 개발 참고
+
+- 코드 작성 및 디버깅 과정에서 AI 도구(Claude)의 도움을 받았습니다. (일부 커밋 작성자가 `claude`로 표시됩니다.)
